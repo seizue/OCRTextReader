@@ -6,6 +6,7 @@ A lightweight Windows desktop application that extracts text from images, PDFs, 
 - **OCR Processing**: Extract text from images using Tesseract OCR engine
 - **Text Preview**: View extracted text in the application
 - **Word Export**: Export extracted text to Microsoft Word (.docx) format
+- **Settings**: Manage the Tesseract OCR engine — view install status, installed/latest versions, install path and languages, and install or update Tesseract to the latest release directly from the app
 - **User-Friendly Interface**: Clean and intuitive Windows Forms UI built using the ReaLTaiizor UI framework.
   
 ## Download
@@ -13,9 +14,18 @@ A lightweight Windows desktop application that extracts text from images, PDFs, 
 
 ## Prerequisites
 1. **.NET 4.8 SDK** or later
-2. **Tesseract OCR** installed on your system
+2. **Tesseract OCR** — required for image text extraction. If it is missing, the app offers to download and install it automatically on first launch, or you can install/update it anytime from **Settings** (see below).
 
-### Installing Tesseract OCR
+### Managing Tesseract from Settings
+Click the **SETTINGS** button in the app to open the settings window. The Tesseract OCR section shows:
+
+- **Status** — whether Tesseract is installed
+- **Installed / Latest version** — the app compares your version against the newest release on GitHub and tells you if an update is available
+- **Install path** and installed **language data** files
+- **INSTALL / UPDATE TESSERACT** — downloads the latest release from GitHub and runs the installer (requires administrator privileges)
+- **Refresh Status** — re-checks the installation after changes
+
+### Installing Tesseract OCR manually
 #### Option 1: Using Installer (Recommended for Windows)
 1. Download Tesseract OCR installer from: https://github.com/UB-Mannheim/tesseract/wiki
 2. Run the installer and install to default location (usually `C:\Program Files\Tesseract-OCR`)
@@ -70,7 +80,7 @@ OCRTextReaderApp/
 
 ## Troubleshooting
 ### "OCR processing failed" Error
-- Ensure Tesseract OCR is installed
+- Ensure Tesseract OCR is installed (or install/update it from **Settings**)
 - Verify that `eng.traineddata` exists in the tessdata folder
 - Check that the tessdata path is accessible
 
