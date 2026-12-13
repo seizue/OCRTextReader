@@ -1,6 +1,9 @@
 # OCRTextReader
 A lightweight Windows desktop application that extracts text from images, PDFs, and Office documents with ease.
 
+## Screenshot
+<img width="1366" height="718" alt="explorer_nYHulevtkv" src="https://github.com/user-attachments/assets/a38e89f1-4ee7-4221-bbb7-4af9e4b71aa5" />
+
 ## Features
 - **Image Selection**: Select images or documents (JPG, PNG, BMP, GIF, TIFF, PDF, EXCEL, POWERPOINT (PPTX)
 - **OCR Processing**: Extract text from images using Tesseract OCR engine
@@ -24,6 +27,10 @@ Click the **SETTINGS** button in the app to open the settings window. The Tesser
 - **Install path** and installed **language data** files
 - **INSTALL / UPDATE TESSERACT** — downloads the latest release from GitHub and runs the installer (requires administrator privileges)
 - **Refresh Status** — re-checks the installation after changes
+
+
+<details>
+<summary><b>Advanced: manual Tesseract install &amp; building from source</b></summary>
 
 ### Installing Tesseract OCR manually
 #### Option 1: Using Installer (Recommended for Windows)
@@ -56,6 +63,8 @@ choco install tesseract
    ```powershell
    dotnet run
    ```
+
+</details>
 
 ## Usage
 1. **Launch the application**
@@ -106,8 +115,5 @@ This project uses the following open-source libraries:
 
 - **ReaLTaiizor** – Licensed under the MIT License  
   https://github.com/Taiizor/ReaLTaiizor
-
-## Screenshot
-<img width="1366" height="718" alt="explorer_nYHulevtkv" src="https://github.com/user-attachments/assets/a38e89f1-4ee7-4221-bbb7-4af9e4b71aa5" />
 
 ## Icons by <a target="_blank" href="https://icons8.com">Icons8</a>
