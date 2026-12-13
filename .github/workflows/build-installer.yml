@@ -17,6 +17,7 @@ env:
   PROJECT_PATH: 'OCRTextReader.csproj'
   INSTALLER_DIR: 'installer-output'
   OUT_DIR: 'release-assets'
+  VERSION: ${{ inputs.version }}
 
 jobs:
   build-installer:
@@ -51,15 +52,14 @@ jobs:
 
     - name: Build Inno Setup installer
       run: |
-        $version = "${{ inputs.version }}" -replace '^v', ''
+        $version = "${{ env.VERSION }}" -replace '^v', ''
         $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
         & $iscc /DMyAppVersion="$version" "Setup\setup.iss"
         if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
-        echo "VERSION=$version" >> $env:GITHUB_ENV
 
     - name: Stage release assets
       run: |
-        $version = "${{ env.VERSION }}"
+        $version = "${{ env.VERSION }}" -replace '^v', ''
         New-Item -ItemType Directory -Path "${{ env.OUT_DIR }}" | Out-Null
 
         $installer = "${{ env.INSTALLER_DIR }}\OCRTextReader-$version-setup.exe"
@@ -69,11 +69,16 @@ jobs:
         Compress-Archive -Path "bin\Release\net48\*" -DestinationPath "${{ env.OUT_DIR }}\OCRTextReader-$version.zip"
 
     - name: Sign installer
-      if: ${{ secrets.SIGNING_CERT_BASE64 != '' }}
       env:
         SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
         SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
       run: |
+        if (-not $env:SIGNING_CERT_BASE64) {
+          Write-Host "SIGNING_CERT_BASE64 not set - skipping code signing"
+          exit 0
+        }
+
+        $version = "${{ env.VERSION }}" -replace '^v', ''
         $certBytes = [Convert]::FromBase64String($env:SIGNING_CERT_BASE64)
         [IO.File]::WriteAllBytes("signing.pfx", $certBytes)
 
@@ -82,30 +87,33 @@ jobs:
           Where-Object { $_.FullName -match "x64" } |
           Select-Object -First 1 -ExpandProperty FullName
 
+        if (-not $signtool) { throw "signtool.exe not found" }
+
         & $signtool sign `
           /f "signing.pfx" `
           /p $env:SIGNING_CERT_PASSWORD `
           /fd SHA256 `
           /tr http://timestamp.digicert.com `
           /td SHA256 `
-          "${{ env.OUT_DIR }}\OCRTextReader-${{ env.VERSION }}-setup.exe"
+          "${{ env.OUT_DIR }}\OCRTextReader-$version-setup.exe"
 
         Remove-Item "signing.pfx" -Force
 
     - name: Upload artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: OCRTextReader-${{ env.VERSION }}
+        name: OCRTextReader-${{ inputs.version }}
         path: ${{ env.OUT_DIR }}\
         retention-days: 30
 
     - name: Create GitHub Release
       if: ${{ inputs.create_release }}
       run: |
-        gh release create "v${{ env.VERSION }}" `
-          "${{ env.OUT_DIR }}\OCRTextReader-${{ env.VERSION }}-setup.exe" `
-          "${{ env.OUT_DIR }}\OCRTextReader-${{ env.VERSION }}.zip" `
-          --title "v${{ env.VERSION }}" `
+        $version = "${{ inputs.version }}" -replace '^v', ''
+        gh release create "v$version" `
+          "${{ env.OUT_DIR }}\OCRTextReader-$version-setup.exe" `
+          "${{ env.OUT_DIR }}\OCRTextReader-$version.zip" `
+          --title "v$version" `
           --generate-notes
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

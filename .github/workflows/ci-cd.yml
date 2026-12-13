@@ -93,11 +93,15 @@ jobs:
         echo "OUT_DIR=$outDir" >> $env:GITHUB_ENV
 
     - name: Sign installer
-      if: ${{ secrets.SIGNING_CERT_BASE64 != '' }}
       env:
         SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
         SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
       run: |
+        if (-not $env:SIGNING_CERT_BASE64) {
+          Write-Host "SIGNING_CERT_BASE64 not set - skipping code signing"
+          exit 0
+        }
+
         $certBytes = [Convert]::FromBase64String($env:SIGNING_CERT_BASE64)
         [IO.File]::WriteAllBytes("signing.pfx", $certBytes)
 
