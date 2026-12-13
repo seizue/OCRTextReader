@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -46,6 +47,126 @@ namespace OCRTextReader
             // #40: KnownInstallPaths are hardcoded absolute paths — no silent drop risk
             return Array.Exists(KnownInstallPaths,
                 path => File.Exists(path + @"\eng.traineddata"));
+        }
+
+        /// <summary>Returns the tessdata folder of the detected install, or null.</summary>
+        public static string GetTessDataPath()
+        {
+            return KnownInstallPaths.FirstOrDefault(
+                path => File.Exists(path + @"\eng.traineddata"));
+        }
+
+        /// <summary>Returns the Tesseract install directory, or null if not installed.</summary>
+        public static string GetInstallDirectory()
+        {
+            string tessData = GetTessDataPath();
+            return tessData == null ? null : Directory.GetParent(tessData)?.FullName;
+        }
+
+        /// <summary>
+        /// Returns the installed Tesseract version (e.g. "5.4.0.20240606"),
+        /// or null if it cannot be determined. The UB-Mannheim build ships
+        /// without a version resource, so we run "tesseract.exe --version".
+        /// </summary>
+        public static string GetInstalledVersion()
+        {
+            string dir = GetInstallDirectory();
+            if (dir == null)
+                return null;
+
+            string exe = Path.Combine(dir, "tesseract.exe");
+            if (!File.Exists(exe))
+                return null;
+
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = exe,
+                    Arguments = "--version",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+
+                using (var proc = Process.Start(psi))
+                {
+                    if (proc == null)
+                        return null;
+
+                    string output = proc.StandardOutput.ReadToEnd();
+                    if (!proc.WaitForExit(10_000))
+                    {
+                        try { proc.Kill(); } catch { }
+                        return null;
+                    }
+
+                    // First line looks like: "tesseract v5.4.0.20240606"
+                    var match = Regex.Match(output, @"tesseract\s+v?(\d+\.\d+[\d.]*)");
+                    if (match.Success)
+                        return match.Groups[1].Value;
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
+            {
+                Trace.TraceWarning("Could not determine Tesseract version: {0}", ex.Message);
+            }
+
+            // Fallback: version resource (populated on some builds)
+            try
+            {
+                string fileVersion = FileVersionInfo.GetVersionInfo(exe).FileVersion;
+                return string.IsNullOrWhiteSpace(fileVersion) ? null : fileVersion;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception)
+            {
+                Trace.TraceWarning("Could not read Tesseract version info: {0}", ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>Returns the latest release tag (e.g. "v5.4.0.20240606"), or null on failure.</summary>
+        public static string GetLatestVersion()
+        {
+            try
+            {
+                using (var client = new WebClient())
+                {
+                    client.Headers.Add("User-Agent", "OCRTextReader");
+                    string json = client.DownloadString(GitHubApiLatest);
+
+                    var match = Regex.Match(json, @"""tag_name""\s*:\s*""([^""]+)""");
+                    return match.Success ? match.Groups[1].Value : null;
+                }
+            }
+            catch (WebException ex)
+            {
+                Trace.TraceWarning("Latest version check failed (network): {0}", ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>Returns the names of installed *.traineddata language files.</summary>
+        public static string[] GetInstalledLanguages()
+        {
+            string tessData = GetTessDataPath();
+            if (tessData == null || !Directory.Exists(tessData))
+                return Array.Empty<string>();
+
+            return Directory.GetFiles(tessData, "*.traineddata")
+                .Select(Path.GetFileNameWithoutExtension)
+                .OrderBy(name => name)
+                .ToArray();
+        }
+
+        /// <summary>
+        /// Downloads and runs the latest Tesseract installer.
+        /// Works for both fresh installs and updates.
+        /// </summary>
+        public static bool InstallOrUpdate()
+        {
+            return DownloadAndInstall();
         }
 
         private static string ResolveInstallerUrl()
@@ -95,13 +216,11 @@ namespace OCRTextReader
                         {
                             progress.UpdateProgress(e.ProgressPercentage,
                                 $"Downloading Tesseract installer... {e.ProgressPercentage}%");
-                            Application.DoEvents();
                         };
 
                         client.DownloadFileCompleted += (s, e) =>
                         {
                             progress.UpdateProgress(100, "Download complete. Launching installer...");
-                            Application.DoEvents();
                         };
 
                         var task = client.DownloadFileTaskAsync(installerUrl, tempInstaller);

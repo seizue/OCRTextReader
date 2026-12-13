@@ -33,6 +33,7 @@ namespace OCRTextReader
             Size = new Size(420, 120);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterScreen;
+            TopMost = true;
             ControlBox = false;
             MaximizeBox = false;
             MinimizeBox = false;

@@ -233,5 +233,13 @@ namespace OCRTextReader
                 UseShellExecute = true
             });
         }
+
+        private void btnSettings_Click(object sender, EventArgs e)
+        {
+            using (var settings = new SettingsForm())
+            {
+                settings.ShowDialog(this);
+            }
+        }
     }
 }
